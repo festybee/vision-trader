@@ -1,0 +1,1145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VisionTrader — How It Works</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --accent: #00ff87;
+        --accent-dim: #00cc6a;
+        --warn: #ffb800;
+        --danger: #ff4444;
+        --surface: #0d1117;
+        --surface2: #161b22;
+        --surface3: #21262d;
+        --border: #30363d;
+        --text: #e6edf3;
+        --muted: #7d8590;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background: var(--surface);
+        color: var(--text);
+        font-family: "DM Sans", sans-serif;
+        line-height: 1.7;
+        min-height: 100vh;
+      }
+
+      /* ── Top nav ─────────────────────────── */
+      .topnav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 32px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface2);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+      }
+      .topnav-brand {
+        font-family: "Space Mono", monospace;
+        font-size: 1.1rem;
+        color: var(--accent);
+        text-decoration: none;
+      }
+      .topnav a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 0.85rem;
+        transition: color 0.15s;
+      }
+      .topnav a:hover {
+        color: var(--accent);
+      }
+      .topnav-links {
+        display: flex;
+        gap: 24px;
+        align-items: center;
+      }
+      .btn-dashboard {
+        background: var(--accent);
+        color: #000;
+        font-weight: 600;
+        font-size: 0.8rem;
+        padding: 6px 16px;
+        border-radius: 4px;
+        text-decoration: none;
+        font-family: "Space Mono", monospace;
+        transition: background 0.15s;
+      }
+      .btn-dashboard:hover {
+        background: var(--accent-dim);
+        color: #000 !important;
+      }
+
+      /* ── Hero ────────────────────────────── */
+      .hero {
+        text-align: center;
+        padding: 72px 24px 48px;
+        border-bottom: 1px solid var(--border);
+      }
+      .hero-label {
+        font-family: "Space Mono", monospace;
+        font-size: 0.72rem;
+        color: var(--accent);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        margin-bottom: 16px;
+      }
+      .hero h1 {
+        font-size: clamp(2rem, 5vw, 3.2rem);
+        font-weight: 600;
+        line-height: 1.2;
+        margin-bottom: 16px;
+        color: var(--text);
+      }
+      .hero h1 span {
+        color: var(--accent);
+      }
+      .hero-sub {
+        font-size: 1.05rem;
+        color: var(--muted);
+        max-width: 560px;
+        margin: 0 auto;
+      }
+
+      /* ── Main layout ─────────────────────── */
+      .page {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 0 24px 80px;
+      }
+
+      /* ── Section ─────────────────────────── */
+      .section {
+        padding: 56px 0 0;
+      }
+      .section-label {
+        font-family: "Space Mono", monospace;
+        font-size: 0.68rem;
+        color: var(--accent);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        margin-bottom: 8px;
+      }
+      .section h2 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        margin-bottom: 12px;
+        color: var(--text);
+      }
+      .section > p {
+        color: var(--muted);
+        font-size: 0.95rem;
+        max-width: 680px;
+        margin-bottom: 32px;
+      }
+
+      /* ── Cards grid ──────────────────────── */
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 20px;
+        transition: border-color 0.15s;
+      }
+      .card:hover {
+        border-color: var(--accent);
+      }
+      .card-icon {
+        font-size: 1.4rem;
+        margin-bottom: 10px;
+      }
+      .card h3 {
+        font-family: "Space Mono", monospace;
+        font-size: 0.82rem;
+        color: var(--accent);
+        margin-bottom: 6px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .card p {
+        font-size: 0.85rem;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      /* ── Timeline ────────────────────────── */
+      .timeline {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+      }
+      .tl-row {
+        display: grid;
+        grid-template-columns: 130px 1fr;
+        gap: 0 24px;
+        position: relative;
+      }
+      .tl-row + .tl-row .tl-time {
+        padding-top: 0;
+      }
+      .tl-time {
+        font-family: "Space Mono", monospace;
+        font-size: 0.75rem;
+        color: var(--muted);
+        padding: 18px 0 0;
+        text-align: right;
+        line-height: 1.4;
+      }
+      .tl-body {
+        border-left: 2px solid var(--border);
+        padding: 18px 0 18px 24px;
+        position: relative;
+      }
+      .tl-body::before {
+        content: "";
+        position: absolute;
+        left: -5px;
+        top: 24px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--border);
+      }
+      .tl-row.active .tl-body::before {
+        background: var(--accent);
+      }
+      .tl-row.active .tl-body {
+        border-left-color: var(--accent);
+      }
+      .tl-row.warn .tl-body::before {
+        background: var(--warn);
+      }
+      .tl-row.warn .tl-body {
+        border-left-color: var(--warn);
+      }
+      .tl-row.danger .tl-body::before {
+        background: var(--danger);
+      }
+      .tl-row.danger .tl-body {
+        border-left-color: var(--danger);
+      }
+      .tl-title {
+        font-weight: 600;
+        font-size: 0.9rem;
+        margin-bottom: 4px;
+        color: var(--text);
+      }
+      .tl-desc {
+        font-size: 0.82rem;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+      .tl-badge {
+        display: inline-block;
+        font-family: "Space Mono", monospace;
+        font-size: 0.62rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 3px;
+        margin-left: 8px;
+        vertical-align: middle;
+      }
+      .badge-trade {
+        background: var(--accent);
+        color: #000;
+      }
+      .badge-setup {
+        background: var(--warn);
+        color: #000;
+      }
+      .badge-avoid {
+        background: var(--danger);
+        color: #fff;
+      }
+
+      /* ── Signal table ────────────────────── */
+      .signal-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+        margin-top: 8px;
+      }
+      .signal-table th {
+        font-family: "Space Mono", monospace;
+        font-size: 0.68rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        padding: 10px 14px;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+      }
+      .signal-table td {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .signal-table tr:last-child td {
+        border-bottom: none;
+      }
+      .signal-table tr:hover td {
+        background: var(--surface2);
+      }
+      .sig-name {
+        font-family: "Space Mono", monospace;
+        font-size: 0.78rem;
+        color: var(--text);
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .sig-action {
+        font-weight: 600;
+      }
+      .sig-sell {
+        color: var(--danger);
+      }
+      .sig-buy {
+        color: var(--accent);
+      }
+      .sig-avoid {
+        color: var(--warn);
+      }
+
+      /* ── Risk table ──────────────────────── */
+      .risk-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 12px;
+        margin-top: 8px;
+      }
+      .risk-card {
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 16px;
+      }
+      .risk-card .risk-label {
+        font-family: "Space Mono", monospace;
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        margin-bottom: 6px;
+      }
+      .risk-card p {
+        font-size: 0.8rem;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .r-low {
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+      .r-moderate {
+        color: var(--text);
+      }
+      .r-elevated {
+        color: var(--warn);
+        border-color: var(--warn);
+      }
+      .r-high {
+        color: var(--danger);
+        border-color: var(--danger);
+      }
+
+      /* ── Levels explainer ────────────────── */
+      .levels-example {
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 24px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px 32px;
+        margin-top: 8px;
+      }
+      .lv-row {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .lv-label {
+        font-family: "Space Mono", monospace;
+        font-size: 0.62rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+      .lv-value {
+        font-family: "Space Mono", monospace;
+        font-size: 0.9rem;
+        font-weight: 700;
+      }
+      .lv-desc {
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      /* ── FAQ ─────────────────────────────── */
+      .faq {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-top: 8px;
+      }
+      .faq-item {
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .faq-q {
+        width: 100%;
+        background: var(--surface2);
+        color: var(--text);
+        font-family: "DM Sans", sans-serif;
+        font-size: 0.9rem;
+        font-weight: 500;
+        padding: 16px 20px;
+        text-align: left;
+        border: none;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        transition: background 0.15s;
+      }
+      .faq-q:hover {
+        background: var(--surface3);
+      }
+      .faq-q .chevron {
+        font-size: 0.7rem;
+        color: var(--muted);
+        transition: transform 0.2s;
+      }
+      .faq-q.open .chevron {
+        transform: rotate(180deg);
+      }
+      .faq-a {
+        display: none;
+        padding: 0 20px 16px;
+        font-size: 0.85rem;
+        color: var(--muted);
+        line-height: 1.7;
+        background: var(--surface2);
+      }
+      .faq-a.open {
+        display: block;
+      }
+
+      /* ── CTA ─────────────────────────────── */
+      .cta {
+        margin-top: 64px;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 48px 32px;
+        text-align: center;
+      }
+      .cta h2 {
+        font-size: 1.6rem;
+        font-weight: 600;
+        margin-bottom: 10px;
+      }
+      .cta h2 span {
+        color: var(--accent);
+      }
+      .cta p {
+        color: var(--muted);
+        margin-bottom: 28px;
+        font-size: 0.95rem;
+      }
+      .btn-cta {
+        display: inline-block;
+        background: var(--accent);
+        color: #000;
+        font-family: "Space Mono", monospace;
+        font-weight: 700;
+        font-size: 0.85rem;
+        padding: 12px 32px;
+        border-radius: 5px;
+        text-decoration: none;
+        transition: background 0.15s;
+      }
+      .btn-cta:hover {
+        background: var(--accent-dim);
+      }
+
+      /* ── Divider ─────────────────────────── */
+      .divider {
+        border: none;
+        border-top: 1px solid var(--border);
+        margin: 56px 0 0;
+      }
+
+      @media (max-width: 600px) {
+        .topnav {
+          padding: 12px 16px;
+        }
+        .hero {
+          padding: 48px 16px 32px;
+        }
+        .page {
+          padding: 0 16px 60px;
+        }
+        .tl-row {
+          grid-template-columns: 90px 1fr;
+        }
+        .levels-example {
+          grid-template-columns: 1fr;
+        }
+        .topnav-links .hide-mobile {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Nav -->
+    <nav class="topnav">
+      <a class="topnav-brand" href="/methodology">VisionTrader</a>
+      <div class="topnav-links">
+        <a href="/methodology" class="hide-mobile">How It Works</a>
+        <a href="/dashboard" class="btn-dashboard">Open Dashboard →</a>
+      </div>
+    </nav>
+
+    <!-- Hero -->
+    <div class="hero">
+      <div class="hero-label">Methodology</div>
+      <h1>How <span>VisionTrader</span> works</h1>
+      <p class="hero-sub">
+        Every signal, level and guidance card explained — so you understand
+        exactly what you're looking at and why.
+      </p>
+    </div>
+
+    <div class="page">
+      <!-- ── What VisionTrader does ── -->
+      <div class="section">
+        <div class="section-label">Overview</div>
+        <h2>What the dashboard tells you</h2>
+        <p>
+          VisionTrader monitors the forex market continuously and surfaces
+          high-probability trade setups based on session structure,
+          institutional liquidity activity and daily range analysis — all in one
+          view. No indicators, no lagging signals. Just price structure.
+        </p>
+        <div class="cards">
+          <div class="card">
+            <div class="card-icon">🕐</div>
+            <h3>Session State</h3>
+            <p>
+              Tells you which part of the trading day you're in — Asian range
+              building, London expansion, NY overlap — and whether you should be
+              looking for entries or sitting on your hands.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">📏</div>
+            <h3>ADR — Daily Range</h3>
+            <p>
+              The Average Daily Range shows how much of the typical daily move
+              has already happened. If it's 90% used, there's little room left.
+              If it's 40%, the move is still early.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">💧</div>
+            <h3>Liquidity Sweeps</h3>
+            <p>
+              When price takes out a key level (Asian High or Low) and reverses,
+              institutions have grabbed the liquidity sitting there. That sweep
+              is the signal — not the level itself.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🚀</div>
+            <h3>London Breakout</h3>
+            <p>
+              When price breaks cleanly above or below the Asian range during
+              London open, it signals directional momentum. Confirmed breakouts
+              without a prior sweep indicate trend continuation.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🎯</div>
+            <h3>Trade Bias</h3>
+            <p>
+              The combined read of all signals — sweep direction, breakout, ADR,
+              session — distilled into a single directional view: Buy Bias, Sell
+              Bias, Continuation, or Avoid.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">📐</div>
+            <h3>Suggested Levels</h3>
+            <p>
+              Entry, Stop Loss, TP1 and TP2 calculated from actual market
+              structure levels — not arbitrary pip distances. Every level has a
+              reason behind it.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- ── Session windows ── -->
+      <div class="section">
+        <div class="section-label">Session Windows</div>
+        <h2>The trading day, broken down</h2>
+        <p>
+          All times are London time (GMT/BST). The London session is the primary
+          window. Asian session builds the range that London trades against.
+        </p>
+        <div class="timeline">
+          <div class="tl-row">
+            <div class="tl-time">00:00–02:00</div>
+            <div class="tl-body">
+              <div class="tl-title">
+                Sydney Open <span class="tl-badge badge-setup">OBSERVE</span>
+              </div>
+              <div class="tl-desc">
+                Low liquidity session. Range formation begins. AUD/NZD pairs
+                start to see movement. No entries for GBP/USD, EUR/USD or
+                USD/JPY.
+              </div>
+            </div>
+          </div>
+          <div class="tl-row">
+            <div class="tl-time">02:00–07:00</div>
+            <div class="tl-body">
+              <div class="tl-title">
+                Asian Session <span class="tl-badge badge-setup">SETUP</span>
+              </div>
+              <div class="tl-desc">
+                The Asian range forms. Mark the developing high and low — these
+                become the key levels London will react to. No entries on
+                London/NY pairs.
+              </div>
+            </div>
+          </div>
+          <div class="tl-row">
+            <div class="tl-time">07:00–08:00</div>
+            <div class="tl-body">
+              <div class="tl-title">
+                Pre-London <span class="tl-badge badge-setup">PREPARE</span>
+              </div>
+              <div class="tl-desc">
+                Asian range is complete. Mark your levels, set alerts, prepare
+                your bias. Do not enter — false moves are common in this window.
+              </div>
+            </div>
+          </div>
+          <div class="tl-row active">
+            <div class="tl-time">08:00–09:30</div>
+            <div class="tl-body">
+              <div class="tl-title">
+                London Expansion
+                <span class="tl-badge badge-trade">PRIMARY ENTRY</span>
+              </div>
+              <div class="tl-desc">
+                Highest probability window of the day. London institutional flow
+                drives the breakout or sweep. This is where the majority of
+                setups trigger.
+              </div>
+            </div>
+          </div>
+          <div class="tl-row active">
+            <div class="tl-time">09:30–11:00</div>
+            <div class="tl-body">
+              <div class="tl-title">
+                London Development
+                <span class="tl-badge badge-trade">SECONDARY ENTRY</span>
+              </div>
+              <div class="tl-desc">
+                Continuation of London move or consolidation before NY open.
+                Fresh sweeps in this window are still valid. Stale sweeps from
+                earlier are suppressed.
+              </div>
+            </div>
+          </div>
+          <div class="tl-row danger">
+            <div class="tl-time">11:00–12:00</div>
+            <div class="tl-body">
+              <div class="tl-title">
+                London Close <span class="tl-badge badge-avoid">NO TRADE</span>
+              </div>
+              <div class="tl-desc">
+                Institutional positions being squared. Spreads widen. False
+                breakouts are common. VisionTrader suppresses all signals in
+                this window.
+              </div>
+            </div>
+          </div>
+          <div class="tl-row active">
+            <div class="tl-time">12:00–15:00</div>
+            <div class="tl-body">
+              <div class="tl-title">
+                NY Expansion
+                <span class="tl-badge badge-trade">LONDON-NY OVERLAP</span>
+              </div>
+              <div class="tl-desc">
+                Highest volume window of the day. London moves often extend or
+                complete here. Strong momentum setups with fresh sweeps remain
+                valid.
+              </div>
+            </div>
+          </div>
+          <div class="tl-row warn">
+            <div class="tl-time">15:00–17:00</div>
+            <div class="tl-body">
+              <div class="tl-title">
+                NY Continuation
+                <span class="tl-badge badge-setup">CAUTION</span>
+              </div>
+              <div class="tl-desc">
+                Late day US session. Only fresh sweep signals are shown. Stale
+                sweeps (6h+) are suppressed. ADR is typically near exhaustion by
+                this point.
+              </div>
+            </div>
+          </div>
+          <div class="tl-row danger">
+            <div class="tl-time">17:00+</div>
+            <div class="tl-body">
+              <div class="tl-title">
+                NY Wind Down <span class="tl-badge badge-avoid">NO TRADE</span>
+              </div>
+              <div class="tl-desc">
+                Liquidity drains rapidly. Thin market conditions mean erratic
+                moves and poor fills. All signals suppressed until Sydney opens.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- ── Signal meanings ── -->
+      <div class="section">
+        <div class="section-label">Signal Reference</div>
+        <h2>What each signal means</h2>
+        <p>
+          Every signal in the market overview table explained in plain English.
+        </p>
+        <table class="signal-table">
+          <thead>
+            <tr>
+              <th>Signal</th>
+              <th>What it means</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="sig-name">Asian High Swept</span></td>
+              <td>
+                Price moved above the Asian session high then reversed back
+                below it. Buy-side liquidity (stop losses from shorts, buy stop
+                orders) sitting above the Asian High was taken out by
+                institutional order flow.
+              </td>
+              <td>
+                <span class="sig-action sig-sell">Look SELL</span> — price
+                likely continues down after grabbing that liquidity
+              </td>
+            </tr>
+            <tr>
+              <td><span class="sig-name">Asian Low Swept</span></td>
+              <td>
+                Price moved below the Asian session low then reversed back above
+                it. Sell-side liquidity sitting below the Asian Low was swept
+                out.
+              </td>
+              <td>
+                <span class="sig-action sig-buy">Look BUY</span> — price likely
+                continues up after grabbing that liquidity
+              </td>
+            </tr>
+            <tr>
+              <td><span class="sig-name">Bullish Breakout</span></td>
+              <td>
+                Price broke above the Asian range high and held above it. No
+                prior sweep of the low. This is a momentum continuation signal,
+                not a reversal.
+              </td>
+              <td>
+                <span class="sig-action sig-buy">Look BUY</span> continuation —
+                enter on pullback to broken level
+              </td>
+            </tr>
+            <tr>
+              <td><span class="sig-name">Bearish Breakout</span></td>
+              <td>
+                Price broke below the Asian range low and held below it. No
+                prior sweep of the high.
+              </td>
+              <td>
+                <span class="sig-action sig-sell">Look SELL</span> continuation
+                — enter on pullback to broken level
+              </td>
+            </tr>
+            <tr>
+              <td><span class="sig-name">Mean Reversion Risk</span></td>
+              <td>
+                ADR is over 85% used and no clear directional signal exists. The
+                daily range is nearly exhausted — chasing price in either
+                direction risks being caught in a reversal.
+              </td>
+              <td>
+                <span class="sig-action sig-avoid">AVOID</span> — stand aside,
+                wait for the next day's session
+              </td>
+            </tr>
+            <tr>
+              <td><span class="sig-name">Stale (14h ago)</span></td>
+              <td>
+                The sweep or breakout happened more than 6 hours ago. The
+                initial move has already played out. Entering now means chasing
+                a trade that is long over.
+              </td>
+              <td>
+                <span class="sig-action sig-avoid">IGNORE</span> — signal is
+                expired. No levels shown.
+              </td>
+            </tr>
+            <tr>
+              <td><span class="sig-name">Above Asian Range</span></td>
+              <td>
+                Current price is above the Asian session high. Price has already
+                broken out of the range to the upside.
+              </td>
+              <td>
+                Confirms bullish momentum or indicates sweep risk if price
+                reverses back inside
+              </td>
+            </tr>
+            <tr>
+              <td><span class="sig-name">Below Asian Range</span></td>
+              <td>
+                Current price is below the Asian session low. Range has been
+                broken to the downside.
+              </td>
+              <td>
+                Confirms bearish momentum or indicates sweep risk if price
+                reverses back inside
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- ── Suggested Levels ── -->
+      <div class="section">
+        <div class="section-label">Suggested Levels</div>
+        <h2>How Entry, SL and TP are calculated</h2>
+        <p>
+          Every level is derived from actual market structure — not arbitrary
+          pip distances. Here is an example of a Sell Bias setup on GBP/USD.
+        </p>
+        <div class="levels-example">
+          <div class="lv-row">
+            <div class="lv-label">Direction</div>
+            <div class="lv-value" style="color: var(--danger)">SELL</div>
+            <div class="lv-desc">
+              Asian High was swept — institutional sell signal
+            </div>
+          </div>
+          <div class="lv-row">
+            <div class="lv-label">Entry Type</div>
+            <div
+              class="lv-value"
+              style="font-size: 0.78rem; color: var(--text)"
+            >
+              Limit — wait for price to return to swept level
+            </div>
+            <div class="lv-desc">
+              Do not chase. Place a limit order at the swept level and wait for
+              price to come back to you.
+            </div>
+          </div>
+          <div class="lv-row">
+            <div class="lv-label">Entry</div>
+            <div class="lv-value" style="color: var(--warn)">1.33373</div>
+            <div class="lv-desc">
+              The Asian High level that was swept — this is the entry zone
+            </div>
+          </div>
+          <div class="lv-row">
+            <div class="lv-label">Stop Loss</div>
+            <div class="lv-value" style="color: var(--danger)">
+              1.33433
+              <span style="color: var(--muted); font-size: 0.72rem">(6p)</span>
+            </div>
+            <div class="lv-desc">
+              6 pips above the swept level — above the sweep wick, invalidates
+              the setup if hit
+            </div>
+          </div>
+          <div class="lv-row">
+            <div class="lv-label">TP1 — 1:3 RR</div>
+            <div class="lv-value" style="color: var(--accent)">
+              1.32842
+              <span style="color: var(--muted); font-size: 0.72rem">(53p)</span>
+            </div>
+            <div class="lv-desc">
+              Asian Low — natural support target, take full or partial profit
+              here
+            </div>
+          </div>
+          <div class="lv-row">
+            <div class="lv-label">TP2</div>
+            <div class="lv-value" style="color: var(--accent)">1.33380</div>
+            <div class="lv-desc">
+              Previous day low — extended target, only valid when ADR has room
+              remaining
+            </div>
+          </div>
+        </div>
+        <div
+          style="
+            margin-top: 16px;
+            padding: 14px 18px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--warn);
+            border-radius: 4px;
+            font-size: 0.83rem;
+            color: var(--muted);
+          "
+        >
+          ⚠️
+          <strong style="color: var(--text)"
+            >These are suggested levels, not financial advice.</strong
+          >
+          Always verify price manually before placing any order. Continuation
+          setups show a warning when the entry price may have changed since the
+          last data refresh.
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- ── Risk levels ── -->
+      <div class="section">
+        <div class="section-label">Risk Rating</div>
+        <h2>Understanding the Risk level</h2>
+        <p>
+          Each guidance card shows a risk rating based on the combination of
+          signals present.
+        </p>
+        <div class="risk-grid">
+          <div class="risk-card">
+            <div class="risk-label r-low">Low</div>
+            <p>
+              Setup only — observe the market but no entries. Asian or
+              Pre-London session, or NY Wind Down.
+            </p>
+          </div>
+          <div class="risk-card">
+            <div class="risk-label">Moderate</div>
+            <p>
+              Valid entry window with a clear directional signal. ADR has room
+              remaining. Primary operating state during London.
+            </p>
+          </div>
+          <div class="risk-card">
+            <div class="risk-label r-elevated">Elevated</div>
+            <p>
+              Signal exists but caution required. ADR over 80%, stale sweep in a
+              late session, or Mean Reversion Risk. Reduce size or skip.
+            </p>
+          </div>
+          <div class="risk-card">
+            <div class="risk-label r-high">High</div>
+            <p>
+              ADR exceeded 100%, extreme volatility, or peak London/NY overlap
+              with conflicting signals. Widen stops or stay out entirely.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- ── ADR explained ── -->
+      <div class="section">
+        <div class="section-label">ADR</div>
+        <h2>Average Daily Range — why it matters</h2>
+        <p>
+          The ADR is the average pip range of a currency pair over the past 14
+          trading days. It tells you how far price typically moves in a single
+          day.
+        </p>
+        <div class="cards">
+          <div class="card">
+            <div class="card-icon">🟢</div>
+            <h3>Under 70%</h3>
+            <p>
+              Plenty of range remaining. TP1 and TP2 both viable. Full position
+              size appropriate.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🟡</div>
+            <h3>70–85%</h3>
+            <p>
+              Range getting tight. Consider partial position. TP2 shown but
+              treat as a stretch target.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">🔴</div>
+            <h3>Over 85%</h3>
+            <p>
+              TP2 automatically removed. Reduced size recommended. Mean
+              Reversion Risk warning may appear.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-icon">⛔</div>
+            <h3>Over 100%</h3>
+            <p>
+              Daily range fully exhausted. Risk escalated to High. Momentum
+              entries carry significant reversal risk.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- ── FAQ ── -->
+      <div class="section">
+        <div class="section-label">FAQ</div>
+        <h2>Common questions</h2>
+        <div class="faq">
+          <div class="faq-item">
+            <button class="faq-q" onclick="toggleFaq(this)">
+              How often does the dashboard update?
+              <span class="chevron">▼</span>
+            </button>
+            <div class="faq-a">
+              The dashboard refreshes every 5 minutes. Session state, ADR, sweep
+              signals and guidance are all recalculated on each refresh. The
+              price shown is the most recent available data. Candle-based
+              analysis (ADR, Asian range, key levels) updates when a new hourly
+              candle closes.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" onclick="toggleFaq(this)">
+              Why are signals sometimes suppressed with no levels shown?
+              <span class="chevron">▼</span>
+            </button>
+            <div class="faq-a">
+              VisionTrader suppresses levels when the setup is no longer valid —
+              specifically when a sweep is stale (over 6 hours old) during a
+              late session, when ADR is fully exhausted, or during the London
+              Close and NY Wind Down windows. A suppressed signal is a signal
+              that the system is working correctly — it's protecting you from
+              chasing a trade that has already played out.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" onclick="toggleFaq(this)">
+              What pairs does VisionTrader cover?
+              <span class="chevron">▼</span>
+            </button>
+            <div class="faq-a">
+              The free tier shows one pair preview. Pro covers GBP/USD, EUR/USD,
+              USD/JPY, AUD/USD, NZD/USD, AUD/JPY, NZD/JPY, GBP/JPY and EUR/JPY.
+              AUD and NZD pairs use a different session profile — Asian session
+              is their primary window rather than London, and guidance reflects
+              that.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" onclick="toggleFaq(this)">
+              Is this financial advice?
+              <span class="chevron">▼</span>
+            </button>
+            <div class="faq-a">
+              No. VisionTrader is a decision-support tool that surfaces market
+              structure information and calculates levels from that structure.
+              All trading decisions, position sizing and risk management are
+              entirely your responsibility. Past signal accuracy does not
+              guarantee future results. Never risk money you cannot afford to
+              lose.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" onclick="toggleFaq(this)">
+              What is the difference between a sweep setup and a breakout setup?
+              <span class="chevron">▼</span>
+            </button>
+            <div class="faq-a">
+              A sweep setup is a reversal — price grabbed liquidity beyond a key
+              level and reversed, signalling that institutions used that
+              liquidity to fill orders in the opposite direction. You enter on a
+              limit order when price returns to the swept level.<br /><br />
+              A breakout setup is a continuation — price broke beyond the range
+              and held, signalling directional momentum. You enter at market or
+              on a pullback to the broken level, expecting the move to continue
+              rather than reverse.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── CTA ── -->
+      <div class="cta">
+        <h2>Ready to trade with <span>structure</span>?</h2>
+        <p>Open the dashboard and see what the market is doing right now.</p>
+        <a href="/dashboard" class="btn-cta">Open Dashboard →</a>
+      </div>
+    </div>
+    <!-- /page -->
+
+    <script>
+      function toggleFaq(btn) {
+        const answer = btn.nextElementSibling;
+        const isOpen = answer.classList.contains("open");
+        // Close all
+        document
+          .querySelectorAll(".faq-a")
+          .forEach((a) => a.classList.remove("open"));
+        document
+          .querySelectorAll(".faq-q")
+          .forEach((b) => b.classList.remove("open"));
+        // Open clicked if it was closed
+        if (!isOpen) {
+          answer.classList.add("open");
+          btn.classList.add("open");
+        }
+      }
+    </script>
+  </body>
+</html>

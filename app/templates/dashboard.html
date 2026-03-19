@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VisionTrader — Session Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://js.stripe.com/v3/"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/css/dashboard.css" />
+  </head>
+  <body>
+    <div id="login-overlay" style="display: none">
+      <div class="login-card">
+        <h1>VisionTrader</h1>
+        <div class="auth-tabs">
+          <button
+            class="auth-tab active"
+            id="tab-signin"
+            onclick="switchTab('signin')"
+          >
+            Sign In
+          </button>
+          <button
+            class="auth-tab"
+            id="tab-register"
+            onclick="switchTab('register')"
+          >
+            Register
+          </button>
+        </div>
+        <div class="auth-panel active" id="panel-signin">
+          <div class="field">
+            <label>Email</label
+            ><input
+              type="email"
+              id="login-email"
+              placeholder="trader@example.com"
+              autocomplete="email"
+            />
+          </div>
+          <div class="field">
+            <label>Password</label
+            ><input
+              type="password"
+              id="login-password"
+              placeholder="••••••••"
+              autocomplete="current-password"
+            />
+          </div>
+          <button class="btn-primary" id="login-btn" onclick="doLogin()">
+            Sign In
+          </button>
+          <div
+            id="login-error"
+            class="success-msg"
+            style="color: var(--danger)"
+          ></div>
+        </div>
+        <div class="auth-panel" id="panel-register">
+          <div class="field">
+            <label>Email</label
+            ><input
+              type="email"
+              id="reg-email"
+              placeholder="trader@example.com"
+              autocomplete="email"
+            />
+          </div>
+          <div class="field">
+            <label>Password</label
+            ><input
+              type="password"
+              id="reg-password"
+              placeholder="Min. 8 characters"
+              autocomplete="new-password"
+            />
+          </div>
+          <div class="field">
+            <label>Confirm Password</label
+            ><input
+              type="password"
+              id="reg-confirm"
+              placeholder="Repeat password"
+              autocomplete="new-password"
+            />
+          </div>
+          <button class="btn-primary" id="reg-btn" onclick="doRegister()">
+            Create Account
+          </button>
+          <div
+            id="reg-error"
+            class="success-msg"
+            style="color: var(--danger)"
+          ></div>
+          <div id="reg-success" class="success-msg"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Synchronous pre-render check — if no token exists, show the login
+      // overlay immediately before the first paint so there is no flash.
+      // If a token exists, the overlay stays hidden and checkExistingSession()
+      // validates it async. If validation fails, clearAuth() shows it then.
+      (function () {
+        var token = localStorage.getItem("vt_token");
+        if (!token) {
+          document.getElementById("login-overlay").style.display = "flex";
+        }
+      })();
+    </script>
+    <div id="topbar" style="display: none">
+      <div class="logo">VisionTrader</div>
+      <div class="meta">
+        <span id="topbar-email"></span>
+        <a
+          href="/methodology"
+          target="_blank"
+          style="
+            color: var(--muted);
+            font-size: 0.78rem;
+            text-decoration: none;
+            font-family: &quot;DM Sans&quot;, sans-serif;
+            opacity: 0.7;
+            transition: opacity 0.15s;
+          "
+          onmouseover="this.style.opacity = 1"
+          onmouseout="this.style.opacity = 0.7"
+          >How It Works</a
+        >
+        <span id="topbar-badge" class="badge"></span>
+        <button
+          class="btn-theme"
+          id="theme-btn"
+          onclick="toggleTheme()"
+          title="Toggle theme"
+        >
+          🌙
+        </button>
+        <button
+          class="btn-alerts"
+          onclick="openAlerts()"
+          title="Manage Alerts"
+          style="
+            background: none;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 0.78rem;
+            padding: 5px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.15s;
+            font-family: &quot;DM Sans&quot;, sans-serif;
+          "
+          onmouseover="
+            this.style.borderColor = 'var(--accent)';
+            this.style.color = 'var(--accent)';
+          "
+          onmouseout="
+            this.style.borderColor = 'var(--border)';
+            this.style.color = 'var(--muted)';
+          "
+        >
+          🔔 Alerts
+        </button>
+        <button class="btn-logout" onclick="doLogout()">Sign Out</button>
+      </div>
+    </div>
+
+    <main id="dashboard" style="display: none">
+      <div class="clock-row">
+        <div class="clock-card">
+          <div class="label">Your Timezone</div>
+          <div class="value" id="tz-display">—</div>
+        </div>
+        <div class="clock-card">
+          <div class="label">Local Time</div>
+          <div class="value mono" id="local-time">—</div>
+        </div>
+        <div class="clock-card">
+          <div class="label">UTC Time</div>
+          <div class="value mono" id="utc-time">—</div>
+        </div>
+      </div>
+
+      <div id="upgrade-banner" style="display: none">
+        <div>
+          <p>🔒 You're on the Free plan</p>
+          <span
+            >Upgrade to Pro for full market analysis, liquidity sweeps, trade
+            bias & guidance across all pairs.</span
+          >
+        </div>
+        <button class="btn-upgrade" onclick="triggerUpgrade()">
+          Upgrade to Pro — £7/mo
+        </button>
+      </div>
+
+      <div class="section-header"><h2>TRADING SESSIONS</h2></div>
+      <div
+        style="
+          background: var(--surface2);
+          border: 1px solid var(--border);
+          border-radius: 8px;
+          overflow: hidden;
+        "
+      >
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Session</th>
+              <th>Opens (Local)</th>
+              <th>Closes (Local)</th>
+              <th>Status</th>
+              <th>Countdown</th>
+            </tr>
+          </thead>
+          <tbody id="session-table">
+            <tr>
+              <td colspan="5" class="loading">Loading sessions...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-header"><h2>MARKET OVERVIEW</h2></div>
+      <div
+        style="
+          background: var(--surface2);
+          border: 1px solid var(--border);
+          border-radius: 8px;
+          overflow: hidden;
+          overflow-x: auto;
+        "
+      >
+        <!-- Tab bar — commodities tab injected by JS if enabled -->
+        <div class="market-tabs" id="market-tabs">
+          <button
+            class="market-tab active"
+            id="tab-forex"
+            onclick="switchMarket('forex')"
+          >
+            Forex
+          </button>
+        </div>
+
+        <!-- Forex table -->
+        <div id="forex-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Pair</th>
+                <th>Price</th>
+                <th>Session</th>
+                <th>ADR</th>
+                <th>Price Position</th>
+                <th>Liquidity</th>
+                <th>Breakout</th>
+                <th>Bias</th>
+                <th>Risk</th>
+              </tr>
+            </thead>
+            <tbody id="market-table">
+              <tr>
+                <td colspan="9" class="loading">Loading market data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Commodity table — hidden until tab clicked -->
+        <div id="commodity-table-wrap" style="display: none">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Commodity</th>
+                <th>Price</th>
+                <th>Session</th>
+                <th>ADR</th>
+                <th>Day Range</th>
+                <th>Trend (M5)</th>
+                <th>Volatility</th>
+                <th>Ovn Sweep</th>
+                <th>Risk</th>
+              </tr>
+            </thead>
+            <tbody id="commodity-table">
+              <tr>
+                <td colspan="9" class="loading">Loading commodity data...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── Trade Log ──────────────────────────────────────── -->
+      <div class="section-header" style="margin-top: 36px">
+        <h2>TRADE LOG</h2>
+        <div style="display: flex; gap: 10px; align-items: center">
+          <select
+            id="tl-filter-symbol"
+            onchange="loadTradeLog(1)"
+            style="
+              background: var(--surface3);
+              border: 1px solid var(--border);
+              color: var(--muted);
+              font-family: &quot;Space Mono&quot;, monospace;
+              font-size: 0.72rem;
+              padding: 5px 10px;
+              border-radius: 4px;
+            "
+          >
+            <option value="">All pairs</option>
+          </select>
+          <select
+            id="tl-filter-outcome"
+            onchange="loadTradeLog(1)"
+            style="
+              background: var(--surface3);
+              border: 1px solid var(--border);
+              color: var(--muted);
+              font-family: &quot;Space Mono&quot;, monospace;
+              font-size: 0.72rem;
+              padding: 5px 10px;
+              border-radius: 4px;
+            "
+          >
+            <option value="">All outcomes</option>
+            <option value="pending">Pending</option>
+            <option value="tp1_hit">TP1 Hit</option>
+            <option value="tp2_hit">TP2 Hit</option>
+            <option value="sl_hit">SL Hit</option>
+            <option value="expired">Expired</option>
+          </select>
+          <select
+            id="tl-per-page"
+            onchange="tlSetPerPage(this.value)"
+            style="
+              background: var(--surface3);
+              border: 1px solid var(--border);
+              color: var(--muted);
+              font-family: &quot;Space Mono&quot;, monospace;
+              font-size: 0.72rem;
+              padding: 5px 10px;
+              border-radius: 4px;
+            "
+          >
+            <option value="5">5 / page</option>
+            <option value="10" selected>10 / page</option>
+            <option value="20">20 / page</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Stats bar -->
+      <div
+        id="tl-stats"
+        style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px"
+      ></div>
+
+      <!-- Log table -->
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Pair</th>
+              <th>Dir</th>
+              <th>Entry</th>
+              <th>SL</th>
+              <th>TP1</th>
+              <th>TP2</th>
+              <th>Session</th>
+              <th>Risk</th>
+              <th>Fired</th>
+              <th>Outcome</th>
+            </tr>
+          </thead>
+          <tbody id="trade-log-table">
+            <tr>
+              <td colspan="10" class="loading">Loading trade log…</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div
+        id="tl-pagination"
+        style="
+          display: flex;
+          gap: 6px;
+          margin-top: 14px;
+          justify-content: flex-end;
+          align-items: center;
+          flex-wrap: wrap;
+        "
+      ></div>
+    </main>
+
+    <script src="/static/js/state.js"></script>
+    <script src="/static/js/auth.js"></script>
+    <script src="/static/js/auth-ui.js"></script>
+    <script src="/static/js/sessions.js"></script>
+    <script src="/static/js/market.js"></script>
+    <script src="/static/js/commodities.js"></script>
+    <script src="/static/js/alerts.js"></script>
+    <script src="/static/js/tradelog.js"></script>
+    <script src="/static/js/dashboard.js"></script>
+
+    <!-- ── Alerts Settings Modal (Telegram only) ────────────── -->
+    <div
+      id="alerts-modal"
+      style="
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.7);
+        z-index: 1000;
+        align-items: center;
+        justify-content: center;
+      "
+    >
+      <div
+        style="
+          background: var(--surface2);
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          width: 100%;
+          max-width: 460px;
+          padding: 28px;
+          position: relative;
+        "
+      >
+        <div
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+          "
+        >
+          <span
+            style="
+              font-family: &quot;Space Mono&quot;, monospace;
+              font-size: 1rem;
+              color: var(--accent);
+            "
+            >🔔 Alert Settings</span
+          >
+          <button
+            onclick="closeAlerts()"
+            style="
+              background: none;
+              border: none;
+              color: var(--muted);
+              font-size: 1.2rem;
+              cursor: pointer;
+            "
+          >
+            ✕
+          </button>
+        </div>
+
+        <!-- Telegram setup -->
+        <div
+          style="
+            margin-bottom: 20px;
+            padding: 16px;
+            background: var(--surface3);
+            border-radius: 6px;
+            border: 1px solid var(--border);
+          "
+        >
+          <div
+            style="
+              font-family: &quot;Space Mono&quot;, monospace;
+              font-size: 0.68rem;
+              color: var(--accent);
+              text-transform: uppercase;
+              letter-spacing: 0.08em;
+              margin-bottom: 10px;
+            "
+          >
+            Telegram Setup
+          </div>
+          <ol
+            style="
+              font-size: 0.82rem;
+              color: var(--muted);
+              padding-left: 18px;
+              line-height: 2;
+            "
+          >
+            <li>
+              Search
+              <strong style="color: var(--text)">@VisionTraderBot</strong> on
+              Telegram
+            </li>
+            <li>
+              Send
+              <code
+                style="
+                  background: var(--surface);
+                  padding: 1px 5px;
+                  border-radius: 3px;
+                "
+                >/start</code
+              >
+              — the bot replies with your chat ID
+            </li>
+            <li>Paste it below and save</li>
+          </ol>
+          <input
+            id="al-telegram-id"
+            type="text"
+            placeholder="Your Telegram chat ID  e.g. 123456789"
+            style="
+              width: 100%;
+              margin-top: 10px;
+              background: var(--surface);
+              border: 1px solid var(--border);
+              color: var(--text);
+              font-family: &quot;Space Mono&quot;, monospace;
+              font-size: 0.8rem;
+              padding: 9px 12px;
+              border-radius: 4px;
+              box-sizing: border-box;
+            "
+          />
+          <div
+            id="al-telegram-status"
+            style="font-size: 0.72rem; color: var(--muted); margin-top: 6px"
+          ></div>
+        </div>
+
+        <!-- Trigger toggles -->
+        <div style="margin-bottom: 20px">
+          <div
+            style="
+              font-family: &quot;Space Mono&quot;, monospace;
+              font-size: 0.68rem;
+              color: var(--muted);
+              text-transform: uppercase;
+              letter-spacing: 0.08em;
+              margin-bottom: 10px;
+            "
+          >
+            Alert Triggers
+          </div>
+          <label class="al-toggle"
+            ><input type="checkbox" id="al-sweep" />
+            <span>Fresh liquidity sweep (Asian High / Low)</span></label
+          >
+          <label class="al-toggle"
+            ><input type="checkbox" id="al-breakout" />
+            <span>London breakout confirmed</span></label
+          >
+          <label class="al-toggle"
+            ><input type="checkbox" id="al-session" />
+            <span
+              >Session window opens (London Expansion, NY Expansion)</span
+            ></label
+          >
+          <label class="al-toggle"
+            ><input type="checkbox" id="al-trade" />
+            <span>Full trade signal with Entry / SL / TP levels</span></label
+          >
+        </div>
+
+        <!-- Pair filter -->
+        <div style="margin-bottom: 24px">
+          <div
+            style="
+              font-family: &quot;Space Mono&quot;, monospace;
+              font-size: 0.68rem;
+              color: var(--muted);
+              text-transform: uppercase;
+              letter-spacing: 0.08em;
+              margin-bottom: 8px;
+            "
+          >
+            Pairs to monitor
+          </div>
+          <input
+            id="al-pairs"
+            type="text"
+            placeholder="all   or   GBP/USD, EUR/USD"
+            style="
+              width: 100%;
+              background: var(--surface3);
+              border: 1px solid var(--border);
+              color: var(--text);
+              font-family: &quot;Space Mono&quot;, monospace;
+              font-size: 0.8rem;
+              padding: 9px 12px;
+              border-radius: 4px;
+              box-sizing: border-box;
+            "
+          />
+          <div style="font-size: 0.72rem; color: var(--muted); margin-top: 4px">
+            Type "all" for every pair or comma-separate specific ones
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div style="display: flex; gap: 10px">
+          <button
+            onclick="saveAlerts()"
+            style="
+              flex: 1;
+              background: var(--accent);
+              color: #000;
+              font-family: &quot;Space Mono&quot;, monospace;
+              font-weight: 700;
+              font-size: 0.82rem;
+              padding: 10px;
+              border: none;
+              border-radius: 4px;
+              cursor: pointer;
+            "
+          >
+            Save
+          </button>
+          <button
+            onclick="testAlert()"
+            style="
+              background: none;
+              border: 1px solid var(--border);
+              color: var(--muted);
+              font-family: &quot;Space Mono&quot;, monospace;
+              font-size: 0.8rem;
+              padding: 10px 18px;
+              border-radius: 4px;
+              cursor: pointer;
+            "
+          >
+            Send Test
+          </button>
+        </div>
+        <div
+          id="al-status"
+          style="
+            margin-top: 12px;
+            font-size: 0.82rem;
+            color: var(--accent);
+            min-height: 20px;
+          "
+        ></div>
+      </div>
+    </div>
+
+    <style>
+      .al-toggle {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 6px 0;
+        cursor: pointer;
+        font-size: 0.85rem;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+      .al-toggle input[type="checkbox"] {
+        accent-color: var(--accent);
+        margin-top: 2px;
+        flex-shrink: 0;
+      }
+      .al-toggle:hover span {
+        color: var(--text);
+      }
+    </style>
+  </body>
+</html>

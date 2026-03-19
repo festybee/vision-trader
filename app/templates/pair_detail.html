@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VisionTrader — Pair Detail</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/static/css/dashboard.css" />
+    <style>
+      .detail-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+        margin-bottom: 28px;
+      }
+      .detail-card {
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 20px;
+      }
+      .detail-card h3 {
+        font-family: "Space Mono", monospace;
+        font-size: 0.72rem;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        margin-bottom: 14px;
+      }
+      .level-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px 20px;
+        font-size: 0.82rem;
+      }
+      .level-label {
+        color: var(--muted);
+        font-size: 0.66rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 2px;
+      }
+      .level-value {
+        font-family: "Space Mono", monospace;
+        font-weight: 600;
+      }
+      .back-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--muted);
+        font-size: 0.78rem;
+        text-decoration: none;
+        font-family: "Space Mono", monospace;
+        margin-bottom: 20px;
+        opacity: 0.7;
+        transition: opacity 0.15s;
+      }
+      .back-btn:hover {
+        opacity: 1;
+        color: var(--accent);
+      }
+      .bias-header {
+        font-family: "Space Mono", monospace;
+        font-size: 1rem;
+        font-weight: 700;
+        margin-bottom: 6px;
+      }
+      .summary-text {
+        font-size: 0.85rem;
+        color: var(--text);
+        line-height: 1.6;
+        margin-bottom: 8px;
+      }
+      .notes-text {
+        font-size: 0.78rem;
+        color: var(--muted);
+        line-height: 1.7;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 0.62rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 3px;
+        font-family: "Space Mono", monospace;
+      }
+      @media (max-width: 600px) {
+        .detail-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      #loading-msg {
+        text-align: center;
+        padding: 60px;
+        color: var(--muted);
+        font-family: "Space Mono", monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="topbar">
+      <div class="logo">VisionTrader</div>
+      <div class="meta">
+        <a href="/dashboard" class="back-btn" style="margin-bottom: 0"
+          >← Dashboard</a
+        >
+      </div>
+    </div>
+
+    <main
+      id="pair-main"
+      style="max-width: 900px; margin: 0 auto; padding: 24px 16px"
+    >
+      <a href="/dashboard" class="back-btn">← Back to Dashboard</a>
+
+      <div
+        style="
+          display: flex;
+          align-items: baseline;
+          gap: 12px;
+          margin-bottom: 4px;
+        "
+      >
+        <h1
+          id="pair-symbol"
+          style="
+            font-family: &quot;Space Mono&quot;, monospace;
+            font-size: 1.5rem;
+            color: var(--accent);
+          "
+        ></h1>
+        <span
+          id="pair-price"
+          style="
+            font-family: &quot;Space Mono&quot;, monospace;
+            font-size: 1rem;
+            color: var(--text);
+          "
+        ></span>
+        <span
+          id="pair-session"
+          style="font-size: 0.78rem; color: var(--muted)"
+        ></span>
+      </div>
+      <div id="pair-bias" class="bias-header" style="margin-bottom: 16px"></div>
+
+      <div id="loading-msg">Loading pair data…</div>
+      <div id="pair-content" style="display: none">
+        <!-- Key Levels + Guidance side by side -->
+        <div class="detail-grid">
+          <!-- Key Levels -->
+          <div class="detail-card">
+            <h3>Key Levels</h3>
+            <div class="level-grid" id="key-levels-grid"></div>
+          </div>
+
+          <!-- Guidance -->
+          <div class="detail-card">
+            <h3>Trader Guidance</h3>
+            <div id="guidance-content"></div>
+          </div>
+        </div>
+
+        <!-- Trade Levels (full width, only if levels exist) -->
+        <div
+          class="detail-card"
+          id="trade-levels-card"
+          style="display: none; margin-bottom: 24px"
+        >
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              margin-bottom: 14px;
+            "
+          >
+            <h3 style="margin-bottom: 0">Suggested Levels</h3>
+            <span id="freshness-tag"></span>
+          </div>
+          <div
+            style="
+              display: grid;
+              grid-template-columns: repeat(3, 1fr);
+              gap: 12px 24px;
+            "
+            id="trade-levels-grid"
+          ></div>
+        </div>
+
+        <!-- Trendline Signal Card -->
+        <div
+          class="detail-card"
+          id="trendline-card"
+          style="display: none; margin-bottom: 24px"
+        >
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              margin-bottom: 14px;
+            "
+          >
+            <h3 style="margin-bottom: 0">📐 Trendline Break Signal</h3>
+            <div style="display: flex; gap: 8px; align-items: center">
+              <span
+                id="tl-confluence-badge"
+                style="
+                  font-size: 0.7rem;
+                  font-family: &quot;Space Mono&quot;, monospace;
+                  padding: 2px 8px;
+                  border-radius: 3px;
+                "
+              ></span>
+              <span
+                id="tl-break-type-tag"
+                style="
+                  font-size: 0.7rem;
+                  font-family: &quot;Space Mono&quot;, monospace;
+                  padding: 2px 8px;
+                  border-radius: 3px;
+                  background: rgba(255, 255, 255, 0.05);
+                  color: var(--muted);
+                "
+              ></span>
+            </div>
+          </div>
+          <div
+            id="tl-conflict-banner"
+            style="
+              display: none;
+              padding: 10px 14px;
+              border-radius: 6px;
+              background: rgba(255, 77, 106, 0.08);
+              border: 0.5px solid rgba(255, 77, 106, 0.3);
+              font-size: 0.8rem;
+              color: var(--warn);
+              line-height: 1.7;
+              margin-bottom: 4px;
+            "
+          >
+            Trendline direction conflicts with the liquidity sweep bias. Do not
+            trade — wait for both signals to align before entering.
+          </div>
+          <div id="tl-signal-body">
+            <div
+              id="trendline-grid"
+              style="
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 12px 24px;
+                margin-bottom: 14px;
+              "
+            ></div>
+            <div
+              id="trendline-reasons"
+              style="display: flex; flex-wrap: wrap; gap: 4px"
+            ></div>
+          </div>
+        </div>
+
+        <!-- H4 Trend + Volatility row -->
+        <div class="detail-grid" style="margin-bottom: 0">
+          <div class="detail-card">
+            <h3>H4 Trend Filter</h3>
+            <div id="h4-content"></div>
+          </div>
+          <div class="detail-card">
+            <h3>Volatility</h3>
+            <div id="volatility-content"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      // Read symbol from URL path: /pair/GBP%2FUSD → GBP/USD
+      const SYMBOL = decodeURIComponent(
+        window.location.pathname.replace("/pair/", ""),
+      );
+      const isJpy = SYMBOL.includes("JPY");
+      const dp = isJpy ? 3 : 5;
+
+      function fmt(v) {
+        const n = Number(v);
+        return isNaN(n) ? v || "—" : n.toFixed(dp);
+      }
+
+      function riskColor(level) {
+        return (
+          {
+            High: "var(--danger)",
+            Elevated: "var(--warn)",
+            Moderate: "var(--text)",
+            Low: "var(--muted)",
+          }[level] || "var(--text)"
+        );
+      }
+
+      function freshnessTag(candles_ago) {
+        if (candles_ago == null) return "";
+        const h = Number(candles_ago);
+        if (h <= 2)
+          return `<span class="tag" style="background:var(--accent);color:#000">🟢 FRESH</span>`;
+        if (h <= 6)
+          return `<span class="tag" style="background:var(--warn);color:#000">🟡 AGING</span>`;
+        return `<span class="tag" style="background:var(--danger);color:#fff">🔴 STALE</span>`;
+      }
+
+      async function loadPair() {
+        // Token from localStorage (desktop) or URL param (mobile/Telegram)
+        const urlToken = new URLSearchParams(window.location.search).get(
+          "token",
+        );
+        const token = localStorage.getItem("vt_token") || urlToken;
+        if (urlToken) localStorage.setItem("vt_token", urlToken); // persist for session
+        if (!token) {
+          // Not logged in — redirect to dashboard with return URL
+          window.location.href =
+            "/dashboard?next=" + encodeURIComponent(window.location.pathname);
+          return;
+        }
+
+        try {
+          const res = await fetch(
+            "/market/pair/" + encodeURIComponent(SYMBOL),
+            {
+              headers: { Authorization: `Bearer ${token}` },
+            },
+          );
+          if (res.status === 401) {
+            window.location.href = "/dashboard";
+            return;
+          }
+          if (res.status === 404) {
+            document.getElementById("loading-msg").textContent =
+              "Pair not found.";
+            return;
+          }
+          const pair = await res.json();
+
+          if (!pair) {
+            document.getElementById("loading-msg").textContent =
+              "Pair not found.";
+            return;
+          }
+
+          document.getElementById("loading-msg").style.display = "none";
+          document.getElementById("pair-content").style.display = "block";
+          renderPair(pair);
+        } catch (e) {
+          document.getElementById("loading-msg").textContent =
+            "Failed to load data.";
+        }
+      }
+
+      function renderPair(pair) {
+        const price = pair.price?.close
+          ? Number(pair.price.close).toFixed(dp)
+          : "—";
+        const liveDot = pair.price?.is_live
+          ? `<span title="Live" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:4px;vertical-align:middle"></span>`
+          : "";
+
+        document.getElementById("pair-symbol").textContent = SYMBOL;
+        document.getElementById("pair-price").innerHTML = price + liveDot;
+        document.getElementById("pair-session").textContent =
+          pair.session?.state || "";
+
+        // Bias header — suppressed during no-trade sessions so the coloured
+        // headline does not mislead traders into thinking a signal is live.
+        const bias = pair.environment?.market_context || "";
+        const noTrade = pair.guidance?.no_trade === true;
+        const ntSession = pair.session?.state || "";
+        let bc = "var(--text)";
+        if (noTrade) {
+          const biasHint =
+            bias.includes("Buy") || bias.includes("Sell") ? ` — ${bias}` : "";
+          document.getElementById("pair-bias").style.color = "var(--muted)";
+          document.getElementById("pair-bias").innerHTML =
+            `<span style="color:var(--muted);font-size:0.85rem">⛔ No Trade — ${ntSession}${biasHint}</span>`;
+        } else {
+          if (bias.includes("Sell")) bc = "var(--danger)";
+          if (bias.includes("Buy")) bc = "var(--accent)";
+          if (bias.includes("Neutral")) bc = "var(--muted)";
+          if (bias.includes("Reversion")) bc = "var(--warn)";
+          document.getElementById("pair-bias").style.color = bc;
+          document.getElementById("pair-bias").textContent = bias;
+        }
+
+        // Key levels
+        const r = pair.range || {};
+        const klGrid = document.getElementById("key-levels-grid");
+        klGrid.innerHTML = `
+          <div><div class="level-label">Current Price</div><div class="level-value" style="color:var(--text)">${price}</div></div>
+          <div><div class="level-label">Asian Range</div><div class="level-value" style="color:var(--warn)">${r.asian_range_pips ? r.asian_range_pips + "p" : "—"}</div></div>
+          <div><div class="level-label">Asian High</div><div class="level-value" style="color:var(--danger)">${r.asian_high ? Number(r.asian_high).toFixed(dp) : "—"}</div></div>
+          <div><div class="level-label">Asian Low</div><div class="level-value" style="color:var(--accent)">${r.asian_low ? Number(r.asian_low).toFixed(dp) : "—"}</div></div>
+          <div><div class="level-label">Prev Day High</div><div class="level-value" style="color:var(--danger)">${r.prev_day_high ? Number(r.prev_day_high).toFixed(dp) : "—"}</div></div>
+          <div><div class="level-label">Prev Day Low</div><div class="level-value" style="color:var(--accent)">${r.prev_day_low ? Number(r.prev_day_low).toFixed(dp) : "—"}</div></div>
+          <div><div class="level-label">ADR Used</div><div class="level-value" style="color:${Number(r.adr_percent_used || 0) > 80 ? "var(--warn)" : "var(--text)"}">${r.adr_percent_used ? Number(r.adr_percent_used).toFixed(1) + "%" : "—"}</div></div>
+          <div><div class="level-label">ADR Pips</div><div class="level-value" style="color:var(--muted)">${r.adr_pips ? r.adr_pips + "p" : "—"}</div></div>
+        `;
+
+        // Guidance card
+        const g = pair.guidance || {};
+        const risk = g.risk_level || "—";
+        const isNoTrade = g.no_trade === true;
+        const noTradeBanner = isNoTrade
+          ? `<div style="display:inline-block;margin-bottom:10px;padding:3px 10px;border-radius:4px;background:rgba(125,133,144,0.12);border:0.5px solid rgba(125,133,144,0.3);font-size:0.72rem;font-family:'Space Mono',monospace;color:var(--muted);letter-spacing:0.05em">⛔ NO TRADE THIS SESSION</div><br>`
+          : "";
+        document.getElementById("guidance-content").innerHTML = `
+          ${noTradeBanner}
+          <div class="summary-text">${g.summary || "—"}</div>
+          <div style="margin-bottom:8px"><span style="color:${riskColor(risk)};font-weight:700;font-family:'Space Mono',monospace">Risk: ${risk}</span></div>
+          <div class="notes-text">${(g.note || "")
+            .split(" | ")
+            .map((n) => `• ${n}`)
+            .join("<br>")}</div>
+        `;
+
+        // Trade levels
+        const lv = g.levels;
+        if (lv) {
+          document.getElementById("trade-levels-card").style.display = "block";
+          document.getElementById("freshness-tag").innerHTML = freshnessTag(
+            pair.liquidity?.candles_ago,
+          );
+          const dirColor =
+            lv.direction === "BUY" ? "var(--accent)" : "var(--danger)";
+          document.getElementById("trade-levels-grid").innerHTML = `
+            <div><div class="level-label">Direction</div><div class="level-value" style="color:${dirColor};font-size:1rem">${lv.direction}</div></div>
+            <div style="grid-column:span 2"><div class="level-label">Entry Type</div><div style="font-size:0.8rem;color:var(--text)">${lv.entry_type}${lv.entry_warning ? `<br><span style="color:var(--warn);font-size:0.72rem">⚠️ ${lv.entry_warning}</span>` : ""}</div></div>
+            <div><div class="level-label">Entry</div><div class="level-value" style="color:var(--warn);font-size:1.1rem">${lv.entry}</div></div>
+            <div><div class="level-label">Stop Loss</div><div class="level-value" style="color:var(--danger)">${lv.sl}<br><span style="color:var(--muted);font-size:0.66rem">${lv.sl_pips}p</span></div></div>
+            <div></div>
+            <div><div class="level-label">TP1 ${lv.rr_tp1 ? "1:" + lv.rr_tp1 + " RR" : ""}</div><div class="level-value" style="color:var(--accent)">${lv.tp1}<br><span style="color:var(--muted);font-size:0.66rem">${lv.tp1_pips}p</span></div></div>
+            <div><div class="level-label">TP2</div><div class="level-value" style="color:var(--accent)">${lv.tp2 || "—"}${lv.tp2_pips ? `<br><span style="color:var(--muted);font-size:0.66rem">${lv.tp2_pips}p</span>` : ""}</div></div>
+          `;
+        }
+
+        // Trendline signal
+        const tl = pair.trendline || pair.guidance?.trendline;
+        const tlCard = document.getElementById("trendline-card");
+        if (tl && tl.available) {
+          tlCard.style.display = "block";
+          const isConflict = !!tl.conflict;
+          const isConfirmed = !!tl.sweep_confirms;
+          const dirColor =
+            tl.signal === "BUY" ? "var(--accent)" : "var(--danger)";
+          const arrow = tl.signal === "BUY" ? "▲" : "▼";
+          const confPct = Math.round((tl.confidence || 0) * 100);
+          const confColor =
+            confPct >= 75
+              ? "var(--accent)"
+              : confPct >= 55
+                ? "var(--warn)"
+                : "var(--muted)";
+          const confLabel =
+            confPct >= 75 ? "Strong" : confPct >= 55 ? "Moderate" : "Weak";
+          const btype = tl.break_type || "";
+          const btypeLabel =
+            btype === "retest" ? "✓ Retest entry" : "⚡ Break entry";
+          const btypeColor =
+            btype === "retest" ? "var(--accent)" : "var(--warn)";
+          const tldirLabel =
+            tl.tl_direction === "up" ? "Uptrend line ↓" : "Downtrend line ↑";
+          const tlSession = (tl.session || "").replace("_", " ");
+
+          tlCard.style.borderLeft = isConflict
+            ? "3px solid var(--danger)"
+            : isConfirmed
+              ? "3px solid var(--accent)"
+              : "3px solid var(--warn)";
+
+          const badge = document.getElementById("tl-confluence-badge");
+          if (isConflict) {
+            badge.textContent = "⚠ Conflicts with sweep";
+            badge.style.color = "var(--danger)";
+            badge.style.background = "rgba(255,77,106,0.10)";
+          } else if (isConfirmed) {
+            badge.textContent = "✓ Sweep confirmed";
+            badge.style.color = "var(--accent)";
+            badge.style.background = "rgba(0,255,135,0.08)";
+          } else {
+            badge.textContent = "No sweep — trendline only";
+            badge.style.color = "var(--warn)";
+            badge.style.background = "rgba(255,184,0,0.08)";
+          }
+
+          document.getElementById("tl-break-type-tag").textContent = btypeLabel;
+          document.getElementById("tl-break-type-tag").style.color = btypeColor;
+
+          document.getElementById("tl-conflict-banner").style.display =
+            isConflict ? "block" : "none";
+          document.getElementById("tl-signal-body").style.display = isConflict
+            ? "none"
+            : "block";
+
+          if (!isConflict) {
+            document.getElementById("trendline-grid").innerHTML = `
+              <div><div class="level-label">Direction</div><div class="level-value" style="color:${dirColor};font-size:1rem">${arrow} ${tl.signal}</div></div>
+              <div><div class="level-label">Entry</div><div class="level-value" style="color:var(--warn)">${tl.entry ?? "—"}</div></div>
+              <div><div class="level-label">Stop Loss</div><div class="level-value" style="color:var(--danger)">${tl.stop_loss ?? "—"}</div></div>
+              <div><div class="level-label">Take Profit</div><div class="level-value" style="color:var(--accent)">${tl.take_profit ?? "—"}</div></div>
+              <div><div class="level-label">Risk / Reward</div><div class="level-value">${tl.risk_reward ? "1:" + tl.risk_reward : "—"}</div></div>
+              <div>
+                <div class="level-label">Confidence ${confPct}%</div>
+                <div style="height:3px;background:rgba(255,255,255,0.08);border-radius:2px;margin-top:6px">
+                  <div style="height:3px;width:${confPct}%;border-radius:2px;background:${confColor}"></div>
+                </div>
+                <div style="font-size:0.66rem;color:${confColor};margin-top:3px;font-family:'Space Mono',monospace">${confLabel}</div>
+              </div>
+              <div><div class="level-label">TL Touches</div><div class="level-value">${tl.touches ?? "—"}</div></div>
+              <div><div class="level-label">Broke</div><div style="font-size:0.75rem;color:var(--muted)">${tldirLabel}</div></div>
+              <div><div class="level-label">Session</div><div style="font-size:0.75rem;color:var(--muted);text-transform:capitalize">${tlSession || "—"}</div></div>
+            `;
+            if (tl.reasons && tl.reasons.length) {
+              document.getElementById("trendline-reasons").innerHTML =
+                tl.reasons
+                  .map(
+                    (r) =>
+                      `<span style="font-size:0.7rem;font-family:'Space Mono',monospace;padding:2px 7px;border-radius:3px;background:rgba(255,255,255,0.06);color:${r === "sweep_confirmed" ? "var(--accent)" : r === "conflict_with_sweep" ? "var(--danger)" : "var(--muted)"}">${r.replace(/_/g, " ")}</span>`,
+                  )
+                  .join("");
+            }
+          }
+        } else {
+          tlCard.style.display = "none";
+        }
+
+        // H4 trend
+        const h4 = pair.h4_trend || {};
+        document.getElementById("h4-content").innerHTML = `
+          <div style="font-size:1rem;font-weight:700;font-family:'Space Mono',monospace;color:${h4.trend === "Bullish" ? "var(--accent)" : h4.trend === "Bearish" ? "var(--danger)" : "var(--muted)"};margin-bottom:8px">${h4.trend || "—"}</div>
+          <div style="font-size:0.78rem;color:var(--muted)">EMA50: <span style="color:var(--text);font-family:'Space Mono',monospace">${h4.ema50 || "—"}</span></div>
+          ${h4.blocked ? `<div style="color:var(--warn);font-size:0.75rem;margin-top:8px">⚠️ Bias blocked — H4 trend disagrees</div>` : ""}
+        `;
+
+        // Volatility
+        const vol = pair.volatility || {};
+        const volColor =
+          {
+            Contracting: "var(--muted)",
+            Normal: "var(--text)",
+            Expanding: "var(--accent)",
+            Extreme: "var(--danger)",
+          }[vol.state] || "var(--text)";
+        document.getElementById("volatility-content").innerHTML = `
+          <div style="font-size:1rem;font-weight:700;font-family:'Space Mono',monospace;color:${volColor};margin-bottom:8px">${vol.state || "—"}</div>
+          <div style="font-size:0.78rem;color:var(--muted)">ATR: <span style="color:var(--text);font-family:'Space Mono',monospace">${vol.atr_pips ? vol.atr_pips + "p" : "—"}</span></div>
+        `;
+      }
+
+      loadPair();
+      setInterval(loadPair, 60000);
+    </script>
+  </body>
+</html>

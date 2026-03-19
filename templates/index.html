@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Trading Session Calculator</title>
+    <script>
+      async function loadSessions() {
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const res = await fetch(`/sessions?timezone=${timezone}`);
+        const data = await res.json();
+        document.getElementById("output").innerText = JSON.stringify(
+          data,
+          null,
+          2,
+        );
+      }
+    </script>
+  </head>
+  <body onload="loadSessions()">
+    <h1>Forex Trading Session Calculator</h1>
+    <pre id="output"></pre>
+  </body>
+</html>
