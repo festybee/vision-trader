@@ -9,6 +9,7 @@ from app.services.volatility_engine import detect_volatility
 from app.services.trader_guidance_engine import generate_trader_guidance
 from app.services.trend_filter import get_h4_trend, h4_agrees_with_bias
 from app.services.trendline_engine import get_trendline_signal
+from app.services.prev_day_engine import detect_prev_day_signal
 from app.session_logic import is_market_open
 
 import logging
@@ -150,6 +151,7 @@ def get_pair_state(symbol: str):
     atr             = volatility_data["atr"]
     h4              = get_h4_trend(symbol)
     trendline       = get_trendline_signal(symbol, timeframe="1h")
+    prev_day_signal = detect_prev_day_signal(symbol, adr_pips, adr_percent)
 
     expansion_candle = get_expansion_candle(latest_time)
     environment      = classify_environment(adr_percent)
@@ -205,8 +207,10 @@ def get_pair_state(symbol: str):
         sweep_stale      = liquidity.get("stale", False),
         breakout_stale   = breakout.get("stale", False),
         sweep_confirmed  = liquidity.get("confirmed", False),
+        sweep_candles_ago = liquidity.get("candles_ago"),
         atr              = atr,
-        trendline_signal = trendline,
+        trendline_signal  = trendline,
+        prev_day_signal   = prev_day_signal,
     )
 
     return {
@@ -258,6 +262,7 @@ def get_pair_state(symbol: str):
             "state":          environment,
             "market_context": trade_bias
         },
-        "guidance":  guidance,
-        "trendline": trendline,
+        "guidance":    guidance,
+        "trendline":   trendline,
+        "prev_day":    prev_day_signal,
     }

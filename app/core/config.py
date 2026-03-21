@@ -143,11 +143,13 @@ ATR_SL_MULTIPLIER = 1.5
 #   All others → 10 pips
 # Only add a pair here if it needs a non-standard floor.
 SL_MIN_PIPS = {
-    "EUR/USD": 8,    # tightest spread — 8 pip floor sufficient
+    "EUR/USD": 8,     # tightest spread — 8 pip floor sufficient
+    "NZD/USD": 10,    # spread can be 1.5-2p — 6p SL gets eaten alive
+    "NZD/JPY": 15,    # same spread issue on NZD crosses
 }
 
 # ── Minimum Risk:Reward threshold ────────────────────────────
 # Setups below this RR are suppressed — levels hidden on dashboard.
-# 1.2 = accept anything 1.2:1 or better
-# 1.5 = stricter — only clean high-quality setups
-MIN_RR_THRESHOLD = 1.2
+# Week 1 analysis: all winners had RR >= 1.4, raising to 1.5 removes
+# marginal 1.2-1.4 setups that were consistently losing.
+MIN_RR_THRESHOLD = 1.5

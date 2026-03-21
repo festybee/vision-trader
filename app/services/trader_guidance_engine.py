@@ -176,8 +176,10 @@ def generate_trader_guidance(
     sweep_stale: bool = False,
     breakout_stale: bool = False,
     sweep_confirmed: bool = False,
+    sweep_candles_ago: int = None,
     atr: float = 0.0,
     trendline_signal: dict = None,
+    prev_day_signal:  dict = None,
 ):
     summary = ""
     risk    = "Moderate"
@@ -221,8 +223,33 @@ def generate_trader_guidance(
 
     elif session_state == "London Expansion":
         summary = "London expansion underway."
-        has_sweep   = liquidity_event not in ("No Sweep", "No Data") and not sweep_stale
+        has_sweep    = liquidity_event not in ("No Sweep", "No Data") and not sweep_stale
         has_breakout = breakout not in ("No Breakout", "No Data") and not breakout_stale
+
+        # London Expansion quality gate — week 1 data shows 6% WR in this session.
+        # Root cause: fake reversals. Price sweeps Asian level, closes back, engine
+        # fires signal, but London continuation drives price further in original direction.
+        # Require: sweep confirmed AND occurred within the last 1 candle (very fresh).
+        # A sweep from 2+ candles ago in London Expansion has already played out.
+        sweep_is_fresh = (
+            sweep_confirmed
+            and sweep_candles_ago is not None
+            and sweep_candles_ago <= 1
+        )
+        if has_sweep and not sweep_is_fresh and not has_breakout:
+            # Sweep exists but is not fresh enough — downgrade to observation only
+            summary = "London expansion — sweep detected but setup not fresh."
+            notes.append("Sweep confirmed but not within the last candle. Wait for a fresh entry trigger.")
+            risk = "Low"
+            return {
+                "summary":    summary.strip(),
+                "risk_level": risk,
+                "note":       " | ".join(notes),
+                "no_trade":   True,
+                "levels":     None,
+                "trendline":  None,
+            }
+
         if has_sweep or has_breakout:
             risk = "High"
         elif volatility_state == "Contracting":
@@ -338,6 +365,19 @@ def generate_trader_guidance(
             }
 
     levels = None
+    # Suppress trade levels for Elevated risk — week 1 data: 0 wins from 10 Elevated signals.
+    # Elevated risk means the system itself is uncertain — don't fire actionable levels.
+    if risk == "Elevated":
+        notes.append("Elevated risk — no trade levels generated. Wait for cleaner setup.")
+        return {
+            "summary":    summary.strip(),
+            "risk_level": risk,
+            "note":       " | ".join(notes),
+            "no_trade":   True,
+            "levels":     None,
+            "trendline":  None,
+        }
+
     if symbol and current_price and market_context not in ("Mean Reversion Risk", "Neutral — Await Confirmation"):
         levels = calculate_tp_sl(
             bias          = market_context,
@@ -357,6 +397,56 @@ def generate_trader_guidance(
         notes.append(f"Setup RR too low ({levels.get('rr_tp1')}:1) — levels hidden. Wait for better entry.")
         risk   = "Low"
         levels = None
+
+    # ── Previous day level signal injection ─────────────────────────────────────
+    pd           = prev_day_signal or {}
+    pd_available = pd.get("available", False)
+
+    if pd_available:
+        pd_dir    = pd["signal"]
+        pd_entry  = pd["entry"]
+        pd_sl     = pd["stop_loss"]
+        pd_tp1    = pd["tp1"]
+        pd_tp2    = pd["tp2"]
+        pd_rr1    = pd["rr_tp1"]
+        pd_rr2    = pd["rr_tp2"]
+        pd_touch  = pd.get("touch_type", "")
+        pd_mid    = pd.get("pd_mid", "")
+        pd_ago    = pd.get("candles_ago", 0)
+        arrow     = "▲" if pd_dir == "BUY" else "▼"
+
+        pd_note = (
+            f"{arrow} PDH/PDL signal: {pd_dir} | {pd_touch} | "
+            f"Entry {pd_entry} SL {pd_sl} | "
+            f"TP1 {pd_tp1} (R:R {pd_rr1}) | TP2 {pd_tp2} (R:R {pd_rr2}) | "
+            f"{pd_ago}h ago"
+        )
+        notes.append(pd_note)
+
+        # If no sweep signal exists but PDH/PDL signal does — use it as levels
+        if levels is None and not risk == "Elevated":
+            levels = {
+                "direction":  pd_dir,
+                "entry_type": pd.get("entry_type", "Limit — PDH/PDL retest"),
+                "entry":      pd_entry,
+                "sl":         pd_sl,
+                "tp1":        pd_tp1,
+                "tp2":        pd_tp2,
+                "sl_pips":    pd.get("sl_pips"),
+                "tp1_pips":   pd.get("tp1_pips"),
+                "tp2_pips":   pd.get("tp2_pips"),
+                "rr_tp1":     pd_rr1,
+                "signal_source": "prev_day_level",
+                "adr_warning":   None,
+            }
+            # Escalate risk if signals agree
+            bias_agrees = (
+                (pd_dir == "BUY"  and "Buy"  in market_context) or
+                (pd_dir == "SELL" and "Sell" in market_context)
+            )
+            if bias_agrees and risk == "Moderate":
+                risk = "High"
+                notes.append("PDH/PDL signal aligns with sweep bias — elevated conviction.")
 
     # ── Trendline signal injection ────────────────────────────────────────────
     tl           = trendline_signal or {}
@@ -406,7 +496,7 @@ def generate_trader_guidance(
         "summary":    summary.strip(),
         "risk_level": risk,
         "note":       " | ".join(notes) if notes else "",
-        "no_trade":   levels is None and not tl_available,
+        "no_trade":   levels is None and not tl_available and not pd_available,
         "levels":     levels,
         "trendline":  tl if tl_available else None,
     }

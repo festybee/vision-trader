@@ -38,6 +38,37 @@ def _signal_key(symbol: str, direction: str, signal_type: str) -> str:
 
 # ── Log new signal ────────────────────────────────────────────
 
+def _log_prev_day_signal(db: Session, symbol: str, state: dict, pd: dict) -> None:
+    """Log a standalone previous day level signal."""
+    try:
+        direction = pd.get("signal", "")
+        if not direction:
+            return
+        key = _signal_key(symbol, direction, "prev_day_level")
+        if db.query(TradeSignalLog).filter_by(signal_key=key).first():
+            return
+        row = TradeSignalLog(
+            symbol      = symbol,
+            direction   = direction,
+            signal_type = "prev_day_level",
+            session     = state.get("session", {}).get("state"),
+            risk_level  = state.get("guidance", {}).get("risk_level"),
+            entry       = pd.get("entry", ""),
+            stop_loss   = pd.get("stop_loss", ""),
+            tp1         = pd.get("tp1", ""),
+            tp2         = pd.get("tp2", ""),
+            sl_pips     = str(pd.get("sl_pips", "")),
+            tp1_rr      = str(pd.get("rr_tp1", "")),
+            signal_key  = key,
+            outcome     = "pending",
+        )
+        db.add(row)
+        db.commit()
+        logger.info(f"PDH/PDL signal logged: {symbol} {direction}")
+    except Exception as e:
+        logger.error(f"_log_prev_day_signal error {symbol}: {e}", exc_info=True)
+
+
 def log_trade_signal(db: Session, symbol: str, state: dict) -> None:
     """Write a new trade signal row if one doesn't exist for this block."""
     try:
@@ -45,12 +76,25 @@ def log_trade_signal(db: Session, symbol: str, state: dict) -> None:
         levels   = guidance.get("levels")
         no_trade = guidance.get("no_trade", True)
 
+        # Also check for standalone prev_day signal
+        pd = state.get("prev_day", {})
+        if pd.get("available") and (no_trade or not levels):
+            _log_prev_day_signal(db, symbol, state, pd)
+            return
+
         if no_trade or not levels:
             return
 
         direction   = levels.get("direction", "")
         entry_type  = levels.get("entry_type", "")
-        signal_type = "sweep" if "swept" in entry_type.lower() or "limit" in entry_type.lower() else "breakout"
+        # Detect signal source
+        sig_src     = levels.get("signal_source", "")
+        if sig_src == "prev_day_level":
+            signal_type = "prev_day_level"
+        elif "swept" in entry_type.lower() or "limit" in entry_type.lower():
+            signal_type = "sweep"
+        else:
+            signal_type = "breakout"
 
         if not direction:
             return

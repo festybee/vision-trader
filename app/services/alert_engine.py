@@ -143,8 +143,14 @@ def _trade_signal_alert(symbol: str, state: dict) -> tuple[str, list[str]] | Non
     guidance = state.get("guidance", {})
     levels   = guidance.get("levels")
     no_trade = guidance.get("no_trade", True)
+    risk     = guidance.get("risk_level", "")
 
     if no_trade or not levels:
+        return None
+
+    # Elevated risk signals have 0% historical win rate — suppress alerts.
+    # The dashboard still shows the setup context, but no Telegram alert fires.
+    if risk == "Elevated":
         return None
 
     direction  = levels.get("direction", "")
@@ -173,6 +179,52 @@ def _trade_signal_alert(symbol: str, state: dict) -> tuple[str, list[str]] | Non
     if adr_warn:
         body.append(f"⚠️ {adr_warn}")
 
+    return subject, body
+
+
+def _prev_day_alert(symbol: str, state: dict) -> tuple[str, list[str]] | None:
+    """
+    Fires when a confirmed PDH or PDL retest signal is available.
+    Only fires if the signal passed all fail conditions.
+    """
+    pd = state.get("prev_day", {})
+    if not pd.get("available"):
+        return None
+
+    direction = pd.get("signal", "")
+    touch     = pd.get("touch_type", "")
+    entry     = pd.get("entry")
+    sl        = pd.get("stop_loss")
+    tp1       = pd.get("tp1")
+    tp2       = pd.get("tp2")
+    rr1       = pd.get("rr_tp1")
+    rr2       = pd.get("rr_tp2")
+    pdh       = pd.get("pdh")
+    pdl       = pd.get("pdl")
+    pd_mid    = pd.get("pd_mid")
+    d_open    = pd.get("daily_open")
+    ago       = pd.get("candles_ago", 0)
+    price     = state.get("price", {}).get("close")
+    session   = state.get("session", {}).get("state", "")
+
+    dir_emoji = "🟢" if direction == "BUY" else "🔴"
+    subject   = f"{symbol} — {dir_emoji} {direction} | PDH/PDL Retest Signal"
+
+    body = [
+        f"📐 Previous Day Level Retest — {touch}",
+        f"",
+        f"{dir_emoji} Direction: {direction}",
+        f"🕐 Session: {session}  |  ⏱ {ago}h ago",
+        f"💰 Current Price: {_fmt_price(price, symbol)}",
+        f"",
+        f"📊 Previous Day:  High {pdh}  |  Low {pdl}  |  Mid {pd_mid}",
+        f"📅 Daily Open: {d_open}",
+        f"",
+        f"🎯 Entry:     {entry}",
+        f"🛑 Stop Loss: {sl}",
+        f"✅ TP1 (midpoint): {tp1}  R:R {rr1}:1",
+        f"🏆 TP2 (opposite): {tp2}  R:R {rr2}:1",
+    ]
     return subject, body
 
 
@@ -323,11 +375,14 @@ def process_alerts(db: Session, symbol: str, state: dict) -> None:
             if prefs.alert_trade_signal:
                 r = _trendline_alert(symbol, state)
                 if r:
-                    # Conflict gets its own dedup key so it fires independently
-                    # of a normal trendline signal in the same 4-hour block.
                     tl      = state.get("trendline", {})
                     tl_type = "trendline_conflict" if tl.get("conflict") else "trendline"
                     candidates.append((tl_type, r[0], r[1]))
+
+            if prefs.alert_trade_signal:
+                r = _prev_day_alert(symbol, state)
+                if r:
+                    candidates.append(("prev_day_level", r[0], r[1]))
 
             for signal_type, subject, body in candidates:
                 key = _signal_key(symbol, signal_type)

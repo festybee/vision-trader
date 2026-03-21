@@ -94,8 +94,11 @@ def detect_liquidity_sweep(symbol: str):
                     confirmed = True
             break
 
-    # Stale: sweep happened more than 4 candles ago — setup has played out
-    stale = candles_ago is not None and candles_ago > 4
+    # Stale: sweep happened more than 2 candles ago — setup has played out.
+    # Week 1 analysis showed sweeps from 3-4 candles ago still firing in
+    # NY Continuation 12+ hours later. Tightening to 2 candles means only
+    # very fresh sweeps (within 2 hours of detection) produce signals.
+    stale = candles_ago is not None and candles_ago > 2
 
     return {
         "event":       sweep_event,

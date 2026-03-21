@@ -70,7 +70,10 @@ def get_h4_trend(symbol: str) -> dict:
         # Add a small buffer (0.5× ATR equivalent) to avoid calling
         # Neutral when price is hugging the EMA
         pip = 0.01 if "JPY" in symbol else 0.0001
-        buffer = 5 * pip  # 5 pip buffer — inside this = Neutral
+        buffer = 10 * pip  # 10 pip buffer — price must be clearly above/below EMA
+        # Increased from 5 to 10 pips: a 5-pip buffer was too sensitive,
+        # calling Bullish/Bearish when price was just nicking the EMA.
+        # 10 pips means the trend must be established before signalling.
 
         if current_price > current_ema + buffer:
             trend = "Bullish"
@@ -100,10 +103,12 @@ def h4_agrees_with_bias(h4_trend: str, bias: str) -> bool:
     Continuation follows breakout direction — same rules apply
     """
     if h4_trend == "No Data":
-        return True  # don't block if data unavailable — fail open
+        return True   # don't block if data unavailable — fail open
 
     if h4_trend == "Neutral":
-        return False  # price at EMA — no trend confirmation
+        return False  # price hugging EMA — no trend confirmation, block trade
+        # Week 1 analysis: sells fired during a Neutral→Bullish H4 transition,
+        # all lost. Neutral is a genuine "no edge" state — blocking is correct.
 
     is_buy  = any(b in bias for b in ("Buy Bias", "Buy Continuation"))
     is_sell = any(b in bias for b in ("Sell Bias", "Sell Continuation"))
