@@ -19,11 +19,32 @@ from app.core.rate_limiter import limiter
 from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI
 from pathlib import Path
+import hashlib
+import time
 
 Base.metadata.create_all(bind=engine)
 
 
 logger = logging.getLogger(__name__)
+
+
+def _build_version() -> str:
+    """
+    Generate a short hash from the combined mtime of all static JS/CSS files.
+    Changes every time any static file is modified — forces browser cache bust.
+    Falls back to current timestamp if files are inaccessible.
+    """
+    try:
+        static_dir = Path("app/static")
+        files = sorted(static_dir.rglob("*.js")) + sorted(static_dir.rglob("*.css"))
+        combined = "".join(str(f.stat().st_mtime) for f in files if f.is_file())
+        return hashlib.md5(combined.encode()).hexdigest()[:8]
+    except Exception:
+        return str(int(time.time()))
+
+
+BUILD_VERSION = _build_version()
+logger.info(f"Static build version: {BUILD_VERSION}")
 
 
 @asynccontextmanager
@@ -94,6 +115,23 @@ app = FastAPI(title="Trading Session SaaS", lifespan=lifespan)
 
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+
+@app.middleware("http")
+async def cache_control_middleware(request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/static/"):
+        if "?v=" in str(request.url):
+            # Versioned static file — cache for 1 year (immutable)
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            # Unversioned — revalidate every time
+            response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    elif path in ("/dashboard", "/pair/"):
+        # HTML pages — never cache, always fresh
+        response.headers["Cache-Control"] = "no-store"
+    return response
 app.state.limiter = limiter
 app.add_middleware(SlowAPIMiddleware)
 
@@ -107,12 +145,24 @@ def rate_limit_handler(request, exc):
 @app.get("/dashboard", response_class=HTMLResponse)
 def dashboard():
     html_path = Path("app/templates/dashboard.html")
-    return html_path.read_text(encoding="utf-8")
+    html = html_path.read_text(encoding="utf-8")
+    # Inject build version as cache-bust suffix on all static file references.
+    # Browser treats ?v=abc123 as a unique URL — fetches fresh on each deploy.
+    html = html.replace('/static/css/dashboard.css"',
+                        f'/static/css/dashboard.css?v={BUILD_VERSION}"')
+    for js in ["state","auth","auth-ui","sessions","market","commodities",
+               "alerts","tradelog","dashboard"]:
+        html = html.replace(f'/static/js/{js}.js"',
+                            f'/static/js/{js}.js?v={BUILD_VERSION}"')
+    return HTMLResponse(html)
 
 @app.get("/pair/{symbol:path}", response_class=HTMLResponse)
 async def pair_detail(symbol: str):
     html_path = Path("app/templates/pair_detail.html")
-    return HTMLResponse(html_path.read_text())
+    html = html_path.read_text(encoding="utf-8")
+    html = html.replace('/static/css/dashboard.css"',
+                        f'/static/css/dashboard.css?v={BUILD_VERSION}"')
+    return HTMLResponse(html)
 
 
 @app.get("/methodology", response_class=HTMLResponse)

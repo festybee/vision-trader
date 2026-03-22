@@ -18,7 +18,7 @@ function toggleTheme() {
 }
 
 function startDashboard() {
-  fetchSessions();
+  fetchSessions().then(() => tickCountdowns());
   fetchMarket();
   loadFeatureFlags();
   if (isPaid) initTradeLog();
@@ -27,7 +27,7 @@ function startDashboard() {
   setInterval(() => {
     if (commoditiesEnabled && activeMarket === "commodity") fetchCommodities();
   }, 300000);
-  setInterval(tickCountdowns, 30000);  // 30s — minute precision sufficient
+  setInterval(tickCountdowns, 1000);    // 30s — minute precision sufficient
 }
 
 // Auto-login if a valid token exists in localStorage
