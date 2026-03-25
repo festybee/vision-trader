@@ -42,7 +42,7 @@ from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
 from app.services.market_data import get_time_series
-from app.core.config import LONDON_TIMEZONE
+from app.core.config import LONDON_TIMEZONE, SL_MIN_PIPS
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ SWEEP_BUFFER_PIPS    = 2     # how far beyond PDH/PDL the wick must go to be a s
 STALE_CANDLES        = 2     # reject touches older than this many H1 candles
 MIN_RANGE_PIPS       = 25    # minimum PDH-PDL range — below this, RR collapses
 ADR_CONSUMED_PCT     = 65    # if today already used this % of ADR, no signal
-SL_BUFFER_PIPS       = 5     # SL placed this many pips beyond the sweep wick
+SL_BUFFER_PIPS       = 5     # pips beyond the wick to the SL — minimum pip floor applied on top
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -332,18 +332,33 @@ def detect_prev_day_signal(
         )
 
     # ── All checks passed — build signal ─────────────────────────────────────
+    # SL minimum pip floor — same logic as the sweep engine
+    # JPY pairs need wider stops (spreads + volatility), non-JPY 10p floor
+    # Symbol-specific overrides from SL_MIN_PIPS take highest priority
+    if symbol in SL_MIN_PIPS:
+        min_sl_pips = SL_MIN_PIPS[symbol]
+    elif "JPY" in symbol:
+        min_sl_pips = 15
+    else:
+        min_sl_pips = 10
+
+    min_sl_price = min_sl_pips * pip
     sl_buf_price = SL_BUFFER_PIPS * pip
 
     if direction == "SELL":
-        entry    = pdh                                          # limit at the level
-        sl       = (sweep_high or pdh) + sl_buf_price          # above the wick
-        tp1      = pd_mid                                       # midpoint
-        tp2      = pdl                                          # full opposite
+        entry       = pdh
+        wick_sl     = (sweep_high or pdh) + sl_buf_price       # SL above the wick
+        floor_sl    = entry + min_sl_price                      # minimum pip floor
+        sl          = max(wick_sl, floor_sl)                    # whichever is wider
+        tp1         = pd_mid
+        tp2         = pdl
     else:
-        entry    = pdl
-        sl       = (sweep_low  or pdl) - sl_buf_price
-        tp1      = pd_mid
-        tp2      = pdh
+        entry       = pdl
+        wick_sl     = (sweep_low or pdl) - sl_buf_price        # SL below the wick
+        floor_sl    = entry - min_sl_price                      # minimum pip floor
+        sl          = min(wick_sl, floor_sl)                    # whichever is wider (further from entry)
+        tp1         = pd_mid
+        tp2         = pdh
 
     sl_p   = _pips(abs(entry - sl),   symbol)
     tp1_p  = _pips(abs(tp1   - entry), symbol)

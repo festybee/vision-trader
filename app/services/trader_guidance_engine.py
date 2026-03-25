@@ -423,23 +423,25 @@ def generate_trader_guidance(
         )
         notes.append(pd_note)
 
-        # If no sweep signal exists but PDH/PDL signal does — use it as levels
-        if levels is None and not risk == "Elevated":
+        # Only use prev_day as trade levels when no sweep signal exists.
+        # NEVER mix levels from two different signal sources — direction and SL
+        # must always come from the same source to avoid direction/SL mismatches.
+        if levels is None and risk != "Elevated":
             levels = {
-                "direction":  pd_dir,
-                "entry_type": pd.get("entry_type", "Limit — PDH/PDL retest"),
-                "entry":      pd_entry,
-                "sl":         pd_sl,
-                "tp1":        pd_tp1,
-                "tp2":        pd_tp2,
-                "sl_pips":    pd.get("sl_pips"),
-                "tp1_pips":   pd.get("tp1_pips"),
-                "tp2_pips":   pd.get("tp2_pips"),
-                "rr_tp1":     pd_rr1,
+                "direction":     pd_dir,
+                "entry_type":    pd.get("entry_type", "Limit — PDH/PDL retest"),
+                "entry":         pd_entry,
+                "sl":            pd_sl,
+                "tp1":           pd_tp1,
+                "tp2":           pd_tp2,
+                "sl_pips":       pd.get("sl_pips"),
+                "tp1_pips":      pd.get("tp1_pips"),
+                "tp2_pips":      pd.get("tp2_pips"),
+                "rr_tp1":        pd_rr1,
                 "signal_source": "prev_day_level",
                 "adr_warning":   None,
             }
-            # Escalate risk if signals agree
+            # Escalate risk if PDH/PDL direction agrees with sweep context
             bias_agrees = (
                 (pd_dir == "BUY"  and "Buy"  in market_context) or
                 (pd_dir == "SELL" and "Sell" in market_context)
@@ -447,6 +449,21 @@ def generate_trader_guidance(
             if bias_agrees and risk == "Moderate":
                 risk = "High"
                 notes.append("PDH/PDL signal aligns with sweep bias — elevated conviction.")
+
+        elif levels is not None:
+            # Sweep signal already set levels — check if prev_day conflicts
+            sweep_dir = levels.get("direction", "")
+            if sweep_dir and sweep_dir != pd_dir:
+                # Conflict: sweep says BUY, prev_day says SELL (or vice versa)
+                # Remove the prev_day note to avoid confusing mixed signals
+                # and warn instead
+                notes = [n for n in notes if "PDH/PDL signal" not in n]
+                notes.append(
+                    f"⚠ PDH/PDL {pd_dir} conflicts with sweep {sweep_dir} — "
+                    f"signals oppose, stay out until they align."
+                )
+                if risk not in ("High",):
+                    risk = "Elevated"
 
     # ── Trendline signal injection ────────────────────────────────────────────
     tl           = trendline_signal or {}
