@@ -27,14 +27,14 @@ SYMBOL_PROFILES = {
     "GBP/USD": "london_ny",
     "EUR/USD": "london_ny",
     "USD/JPY": "london_ny",
-    "EUR/JPY": "london_ny",
-    "USD/CAD": "london_ny",
-    "GBP/CHF": "london_ny",
-    "EUR/CAD": "london_ny",
+    # "EUR/JPY": "london_ny",
+    # "USD/CAD": "london_ny",
+    # "GBP/CHF": "london_ny",
+    # "EUR/CAD": "london_ny",
     # Asia/London/NY pairs
-    "AUD/USD": "asia_london_ny",
-    "NZD/USD": "asia_london_ny",
-    "AUD/JPY": "asia_london_ny",
+    # "AUD/USD": "asia_london_ny",
+    # "NZD/USD": "asia_london_ny",
+    # "AUD/JPY": "asia_london_ny",
     # "NZD/JPY": "asia_london_ny",
 }
 
